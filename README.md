@@ -20,29 +20,11 @@ Ce projet croise des données météo et démographiques pour répondre à trois
 |---|---|
 | ![Temps réel](docs/dashboard_live.png) | ![Historique](docs/dashboard_history.png) |
 
+
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph Batch["Batch : DAG Airflow wildfire_batch (chaque dimanche)"]
-        RAW[(CSV bruts)] --> B[Bronze<br/>Parquet]
-        B --> S[Silver<br/>nettoyage]
-        S --> G[Gold<br/>indicateurs]
-        G --> Q{Contrôles<br/>qualité}
-        Q -- "tout est OK" --> SQL[(MySQL)]
-    end
-    S -- "relevés après mars 2025" --> SIM[(Simulation)]
-    subgraph RT["Temps réel"]
-        SIM -- "DAG wildfire_simulation" --> K[[Kafka]]
-        K --> C[Spark Streaming<br/>calcul du score]
-        C --> M[(MongoDB<br/>alertes)]
-    end
-    SQL -- "paramètres + comtés" --> C
-    SQL --> D[Dashboard<br/>Streamlit]
-    M --> D
-```
-
 Le pipeline suit une architecture **médaillon** : les données brutes (Bronze) sont nettoyées (Silver) puis transformées en indicateurs (Gold). Les relevés postérieurs à mars 2025 sont mis de côté et rejoués dans Kafka, comme s'ils arrivaient en direct de capteurs.
+
 
 ## Choix techniques
 
@@ -58,6 +40,7 @@ Le pipeline suit une architecture **médaillon** : les données brutes (Bronze) 
 | **Streamlit** | dashboard | interface web en Python, mise à jour partielle de la page (`st.fragment`) |
 | **Docker Compose** | déploiement | toute la plateforme démarre avec une seule commande |
 
+
 ## Les indicateurs
 
 | Indicateur | Calcul | Usage |
@@ -72,6 +55,7 @@ Le pipeline suit une architecture **médaillon** : les données brutes (Bronze) 
 **Pourquoi un score plutôt qu'un modèle ?** Les incendies ne représentent que 5 % des relevés (502 065 sur 9,5 millions). Un score pondéré reste lisible et explicable, ce qui compte pour un outil d'aide à la décision.
 
 **Nettoyage notable.** L'exploration a révélé une valeur aberrante, `32767`, qui signifie « pas de mesure ». Les 25 702 relevés concernés sont tous des jours sans incendie : ils sont supprimés sans perte d'information. En temps réel, ils sont signalés (`is_aberrant`) plutôt que supprimés, pour repérer les capteurs en panne.
+
 
 ## Qualité des données et gestion des échecs
 
@@ -91,6 +75,7 @@ bronze → silver → check_silver → gold_risk → check_risk
 | Publication dans MySQL | toutes les tables sont remplacées dans **une seule transaction** : tout ou rien |
 | Suivi | chaque run (réussi ou non) est enregistré dans la table `pipeline_runs` |
 | Streaming | reprise au dernier message Kafka traité après un redémarrage (checkpoint) |
+
 
 ## Lancer le projet
 
@@ -122,9 +107,18 @@ docker compose up -d --build
 | MySQL | `localhost:3306`, base `wildfire_ref`, utilisateur `wildfire` / `wildfire` |
 | MongoDB | `localhost:27017`, base `wildfire_db` |
 
+
 ## Structure du dépôt
 
 ```
+├── .github/workflows/
+│   ├── ci.yml             tests, vérification des DAGs, build des images à chaque push
+│   └── cd.yml             publication des images Docker quand la CI est verte
+├── dags/
+│   ├── wildfire_batch.py       pipeline batch hebdomadaire
+│   └── wildfire_simulation.py  rejeu des relevés récents dans Kafka
+├── data/raw/              données sources (le jeu wildfire est à télécharger)
+├── docs/                  captures d'écran du README
 ├── src/
 │   ├── config.py          chemins et paramètres de connexion
 │   ├── spark_session.py   création de la session Spark
@@ -136,13 +130,17 @@ docker compose up -d --build
 │   ├── database.py        publication dans MySQL et suivi des runs
 │   ├── producer.py        envoi des relevés dans Kafka
 │   └── consumer.py        Spark Streaming : Kafka → score → MongoDB
-├── dags/                  DAGs Airflow : wildfire_batch et wildfire_simulation
-├── streamlit_app/         dashboard
+├── streamlit_app/
+│   ├── app.py             dashboard
+│   ├── Dockerfile         image du dashboard
+│   └── requirements.txt   bibliothèques du dashboard
 ├── tests/                 tests unitaires et pipeline complet sur données de test
-├── data/raw/              données sources
 ├── Dockerfile             image Airflow + Java + PySpark + code
-└── docker-compose.yml     Airflow, streaming, dashboard, MySQL, Kafka, MongoDB
+├── docker-compose.yml     Airflow, streaming, dashboard, MySQL, Kafka, MongoDB
+├── requirements.txt       bibliothèques Python du pipeline
+└── pytest.ini             configuration des tests
 ```
+
 
 ## Tests et CI/CD
 
@@ -159,8 +157,9 @@ pytest
 | `ci.yml` | chaque push et pull request | tests contre un vrai MySQL, vérification des DAGs, build des images Docker |
 | `cd.yml` | CI réussie sur `main` | publication de l'image Docker sur GitHub Container Registry |
 
+
 ## Pistes d'amélioration
 
 - Compter les **incendies distincts** plutôt que les jours d'incendie, en regroupant les jours consécutifs d'une même zone.
 - Comparer le score à un **modèle de machine learning** entraîné sur la cible `Wildfire`.
-- Déployer la plateforme sur un **cloud** (Kubernetes, ou service managé pour Airflow et Kafka).
+- Ajouter une **API FastAPI** pour exposer les indicateurs MySQL et les alertes MongoDB à d'autres applications.
