@@ -1,0 +1,9 @@
+# Bibliothèques du dashboard (image séparée, plus légère : pas besoin de Spark ni de Java)
+streamlit==1.66.1
+pandas
+pyarrow
+pydeck==0.9.3
+altair==6.3.0
+pymongo>=4.6
+sqlalchemy>=1.4
+pymysql[rsa]>=1.1

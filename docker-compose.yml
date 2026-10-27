@@ -1,0 +1,120 @@
+# Nom du projet Docker : les conteneurs s'appelleront wildfire-platform-mysql-1, wildfire-platform-kafka-1, etc.
+# Il évite tout mélange avec d'autres projets Docker ayant un dossier du même nom.
+name: wildfire-platform
+
+x-wildfire: &wildfire
+  build: .
+  user: "${AIRFLOW_UID:-50000}:0"
+  volumes:
+    - ./data:/opt/airflow/data
+  environment:
+    DATA_DIR: /opt/airflow/data
+    KAFKA_BOOTSTRAP: kafka:19092
+    MONGO_URL: mongodb://mongodb:27017/
+    DATABASE_URL: mysql+pymysql://wildfire:${MYSQL_PASSWORD:-wildfire}@mysql:3306/wildfire_ref
+
+services:
+  airflow:
+    <<: *wildfire
+    command: 
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create --role Admin --username admin --password "$$AIRFLOW_ADMIN_PASSWORD" --firstname admin --lastname admin --email admin@example.com || true
+        exec airflow standalone
+    ports:
+      - "8080:8080"
+    environment:
+      DATA_DIR: /opt/airflow/data
+      KAFKA_BOOTSTRAP: kafka:19092
+      MONGO_URL: mongodb://mongodb:27017/
+      DATABASE_URL: mysql+pymysql://wildfire:${MYSQL_PASSWORD:-wildfire}@mysql:3306/wildfire_ref
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+
+  streaming:
+    <<: *wildfire
+    command: python -m consumer
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+
+  dashboard:
+    build: ./streamlit_app
+    ports:
+      - "8501:8501"
+    volumes:
+      # Lecture seule (ro) : le dashboard lit les fichiers Gold mais ne peut pas les modifier
+      - ./data:/app/data:ro
+    environment:
+      DATA_DIR: /app/data
+      MONGO_URL: mongodb://mongodb:27017/
+      DATABASE_URL: mysql+pymysql://wildfire:${MYSQL_PASSWORD:-wildfire}@mysql:3306/wildfire_ref
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: wildfire_ref
+      MYSQL_USER: wildfire
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wildfire}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD}
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.8.1
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  mysql_data:
+  mongo_data:

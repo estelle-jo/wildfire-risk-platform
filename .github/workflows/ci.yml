@@ -1,0 +1,118 @@
+# CI (intégration continue) : vérifie à chaque envoi de code que le projet fonctionne toujours.
+# Les 3 vérifications (tests, dags, docker) tournent en parallèle sur des machines GitHub temporaires.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Si un nouveau push arrive pendant qu'une vérification tourne, l'ancienne est annulée
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests du pipeline (Spark + MySQL)
+    runs-on: ubuntu-latest
+
+    # MySQL 8 démarre à côté des tests, comme dans le docker-compose
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wildfire_ref
+          MYSQL_USER: wildfire
+          MYSQL_PASSWORD: wildfire
+        ports:
+          - 3306:3306
+        # Les tests ne démarrent que quand MySQL répond
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost -uroot -proot"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+
+    # Indique aux tests d'utiliser ce MySQL plutôt que SQLite
+    env:
+      DATABASE_URL: mysql+pymysql://wildfire:wildfire@127.0.0.1:3306/wildfire_ref
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Installer Java 17 (nécessaire à Spark)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Installer les bibliothèques
+        run: pip install -r requirements.txt pytest
+
+      - name: Lancer les tests
+        run: pytest -v
+
+  dags:
+    name: Chargement des DAGs Airflow
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_VERSION: "2.10.5"
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Les "constraints" officielles garantissent des versions compatibles avec Airflow
+      - name: Installer Airflow et les bibliothèques
+        run: >
+          pip install "apache-airflow==${AIRFLOW_VERSION}" -r requirements.txt pytest
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.11.txt"
+
+      - name: Préparer la base interne d'Airflow
+        run: airflow db migrate
+
+      - name: Vérifier les DAGs
+        run: pytest -v tests/test_dags.py
+
+  docker:
+    name: Construction des images Docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Vérifier la syntaxe du docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Préparer Docker
+        uses: docker/setup-buildx-action@v3
+
+      # push: false → l'image est construite pour vérifier qu'il n'y a pas d'erreur, mais pas publiée.
+      # Le cache évite de tout reconstruire à chaque fois.
+      - name: Construire l'image Airflow + Spark
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha,scope=platform
+          cache-to: type=gha,mode=max,scope=platform
+
+      - name: Construire l'image du dashboard
+        uses: docker/build-push-action@v6
+        with:
+          context: ./streamlit_app
+          push: false
+          cache-from: type=gha,scope=dashboard
+          cache-to: type=gha,mode=max,scope=dashboard

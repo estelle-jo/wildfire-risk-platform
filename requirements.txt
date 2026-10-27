@@ -1,0 +1,8 @@
+# Bibliothèques du projet (Airflow est déjà fourni par l'image Docker de base)
+pyspark==3.5.4
+pandas
+pyarrow
+kafka-python>=2.0.2
+pymongo>=4.6
+sqlalchemy>=1.4
+pymysql[rsa]>=1.1

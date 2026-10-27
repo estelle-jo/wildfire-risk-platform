@@ -1,0 +1,7 @@
+data/
+.git/
+.github/
+tests/
+**/__pycache__/
+.pytest_cache/
+.env

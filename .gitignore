@@ -1,0 +1,9 @@
+# Données : les CSV sources sont versionnés, sauf le jeu wildfire (plus de 100 Mo,
+# à télécharger depuis sa source, voir le README).
+# Les dossiers bronze, silver, gold et simulation sont recréés par le pipeline.
+data/*
+!data/raw/
+data/raw/Wildfire_Dataset.csv
+
+# Mots de passe locaux
+.env
