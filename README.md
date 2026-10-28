@@ -21,6 +21,15 @@ Ce projet croise des données météo et démographiques pour répondre à trois
 | ![Temps réel](docs/dashboard_live.png) | ![Historique](docs/dashboard_history.png) |
 
 
+## Données
+
+| Jeu de données | Contenu | Volume | Source |
+|---|---|---|---|
+| US Wildfire Dataset (2014–2025) | relevés météo journaliers (température, vent, humidité, sécheresse du combustible…) et label `Wildfire` (Yes/No) | 9,5 M de lignes | [Kaggle – FireCastRL](https://www.kaggle.com/datasets/firecastrl/us-wildfire-dataset) |
+| Estimations de population | population par comté, 2010 → 2024 | | US Census Bureau, fournis dans `data/raw/` |
+| Centroïdes des comtés | latitude / longitude du centre de chaque comté (code FIPS) | | fournis dans `data/raw/` |
+
+
 ## Architecture
 
 Le pipeline suit une architecture **médaillon** : les données brutes (Bronze) sont nettoyées (Silver) puis transformées en indicateurs (Gold). Les relevés postérieurs à mars 2025 sont mis de côté et rejoués dans Kafka, comme s'ils arrivaient en direct de capteurs.
@@ -81,10 +90,9 @@ bronze → silver → check_silver → gold_risk → check_risk
 
 **Prérequis** : Docker Desktop, avec au moins 8 Go de RAM alloués.
 
-**1. Les données.** Le jeu météo est trop volumineux pour GitHub : il faut le télécharger et le placer dans `data/raw/` sous le nom `Wildfire_Dataset.csv`.
+**1. Les données.** 
 
-<!-- À COMPLÉTER : lien vers la source du jeu de données -->
-
+Télécharger le jeu de données depuis [Kaggle – FireCastRL](https://www.kaggle.com/datasets/firecastrl/us-wildfire-dataset) et le placer dans `data/raw/` sous le nom `Wildfire_Dataset.csv`.
 Les fichiers de population (US Census Bureau) et des comtés sont déjà dans `data/raw/`.
 
 **2. Démarrer la plateforme**
