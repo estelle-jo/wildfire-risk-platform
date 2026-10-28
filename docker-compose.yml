@@ -67,6 +67,20 @@ services:
         condition: service_healthy
       mongodb:
         condition: service_started
+    
+  api:
+    build: ./api
+    ports:
+      - "8000:8000"
+    environment:
+      API_KEY: ${API_KEY:-wildfire-demo-key}
+      MONGO_URL: mongodb://mongodb:27017/
+      DATABASE_URL: mysql+pymysql://wildfire:${MYSQL_PASSWORD:-wildfire}@mysql:3306/wildfire_ref
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
 
   mysql:
     image: mysql:8.0

@@ -55,7 +55,7 @@ jobs:
           java-version: "17"
 
       - name: Installer les bibliothèques
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt -r api/requirements.txt pytest mongomock httpx2
 
       - name: Lancer les tests
         run: pytest -v
@@ -116,3 +116,11 @@ jobs:
           push: false
           cache-from: type=gha,scope=dashboard
           cache-to: type=gha,mode=max,scope=dashboard
+
+      - name: Construire l'image de l'API
+        uses: docker/build-push-action@v6
+        with:
+          context: ./api
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api

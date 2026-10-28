@@ -1,0 +1,7 @@
+# Bibliothèques de l'API
+fastapi==0.162.0
+uvicorn==0.54.0
+pandas
+pymongo>=4.6
+sqlalchemy>=1.4
+pymysql[rsa]>=1.1

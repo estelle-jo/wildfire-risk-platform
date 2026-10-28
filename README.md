@@ -10,7 +10,7 @@ Ce projet croise des données météo et démographiques pour répondre à trois
 - **Prioriser les secours** : classer les comtés selon le risque et la population exposée ;
 - **Anticiper** : repérer les zones à risque dont la population augmente, pour orienter l'urbanisme et la prévention.
 
-**Stack** : PySpark · Spark Structured Streaming · Kafka · Apache Airflow · MySQL · MongoDB · Streamlit · Docker Compose · GitHub Actions
+**Stack** : PySpark · Spark Structured Streaming · Kafka · Apache Airflow · MySQL · MongoDB · Streamlit · Docker Compose · GitHub Actions · FastAPI
 
 
 ## Aperçu
@@ -106,6 +106,7 @@ docker compose up -d --build
 | Dashboard | http://localhost:8501 |
 | MySQL | `localhost:3306`, base `wildfire_ref`, utilisateur `wildfire` / `wildfire` |
 | MongoDB | `localhost:27017`, base `wildfire_db` |
+| API | http://localhost:8000/docs (clé : wildfire-demo-key) |
 
 
 ## Structure du dépôt
@@ -135,6 +136,7 @@ docker compose up -d --build
 │   ├── Dockerfile         image du dashboard
 │   └── requirements.txt   bibliothèques du dashboard
 ├── tests/                 tests unitaires et pipeline complet sur données de test
+├── api/                   API REST FastAPI (alertes et indicateurs, authentification par clé)
 ├── Dockerfile             image Airflow + Java + PySpark + code
 ├── docker-compose.yml     Airflow, streaming, dashboard, MySQL, Kafka, MongoDB
 ├── requirements.txt       bibliothèques Python du pipeline
@@ -162,4 +164,3 @@ pytest
 
 - Compter les **incendies distincts** plutôt que les jours d'incendie, en regroupant les jours consécutifs d'une même zone.
 - Comparer le score à un **modèle de machine learning** entraîné sur la cible `Wildfire`.
-- Ajouter une **API FastAPI** pour exposer les indicateurs MySQL et les alertes MongoDB à d'autres applications.
