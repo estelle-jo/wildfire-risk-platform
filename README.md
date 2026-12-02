@@ -1,6 +1,6 @@
 # 🔥 Wildfire Risk Platform
 
-![CI](https://github.com/christal04/wildfire-risk-platform/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/estelle-jo/wildfire-risk-platform/actions/workflows/ci.yml/badge.svg)
 
 Les incendies de forêt touchent chaque année de vastes zones des États-Unis, et les moyens de prévention et de secours sont limités : il faut savoir où le risque est élevé, où il menace le plus de monde, et où il va peser de plus en plus.
 
